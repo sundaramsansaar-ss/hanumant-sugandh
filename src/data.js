@@ -45,7 +45,7 @@ export const products = [
     name: "Mogra Dhoop Cones",
     categoryId: "dhoop",
     category: "Dhoop",
-    unit: "20g",
+    unit: "30g",
     price: 60,
     mrp: 75,
     badge: "Bestseller",
