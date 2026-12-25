@@ -50,3 +50,5 @@ If a new file was added to `migrations/`, run `npm run db:remote` first.
 - Changing `ADMIN_PASSWORD` logs out everyone.
 - Use **Export** on the admin page regularly to keep your own copy of the orders.
 - On a host other than Cloudflare the shop and WhatsApp still work, but orders are not saved and `/admin` does not work.
+- `sundaramsansaar.com` and `www` reach the shop through the `routes` in `wrangler.jsonc`. In Cloudflare DNS, keep the `sundaramsansaar.com` and `www` records with the orange cloud (Proxied) on: the routes stop working without them. The old address they contain is not used.
+- The domain is registered at GoDaddy, with its nameservers set to Cloudflare. Its MX and TXT records are for GoDaddy email.
