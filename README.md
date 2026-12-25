@@ -18,7 +18,8 @@ A React/Vite storefront with order tracking on Cloudflare Workers and D1 for Han
 - Offers and About pages
 - Orders saved with an order number, also shown in the WhatsApp message
 - Password-protected `/admin` page to search, update and export orders
-- No customer accounts or payment gateway
+- Optional customer login with Google or email and password, with saved details and order history
+- No payment gateway
 
 ## Run locally
 

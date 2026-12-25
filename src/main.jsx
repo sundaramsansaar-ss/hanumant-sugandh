@@ -4,12 +4,13 @@ import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useNaviga
 import {
   ArrowRight, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Flame, Heart, Home,
   Info, Menu, MessageCircle, Minus, Package, Plus, Search, ShoppingBag, Sparkles,
-  Star, Trash2, X, Check, Phone, Send
+  Star, Trash2, User, X, Check, Phone, Send
 } from "lucide-react";
 import { categories, products, offers } from "./data";
 import { BRAND, WHATSAPP_NUMBER } from "./config";
 import { buildWhatsAppMessage, discount, getStoredCart, money, saveCart } from "./utils";
 import { newOrderNumber, normalizePhone, submitOrder } from "./orders";
+import { AccountPage, AccountProvider, localPhone, useAccount } from "./account";
 import PrivacyPage from "./privacy";
 import "./styles.css";
 
@@ -61,6 +62,7 @@ function Header({ onCart }) {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
   const { count } = useCart();
+  const { customer, canLogin } = useAccount();
 
   const submitSearch = (e) => {
     e.preventDefault();
@@ -86,6 +88,7 @@ function Header({ onCart }) {
           <Link to="/offers" onClick={() => setMenu(false)}><Star size={17}/> Offers</Link>
           <Link to="/about" onClick={() => setMenu(false)}><Info size={17}/> About</Link>
         </nav>
+        {(customer || canLogin) && <Link to="/account" className="account-link" aria-label={customer ? "My account" : "Login"}><User size={21}/><span>{customer ? "Account" : "Login"}</span></Link>}
         <button className="cart-button" onClick={onCart} aria-label="Open cart">
           <ShoppingBag size={21}/>
           <span>Cart</span>
@@ -125,6 +128,7 @@ function Footer() {
 
 function Layout() {
   const [cartOpen, setCartOpen] = useState(false);
+  const { count } = useCart();
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
   // Open new pages at the top, but let the Back button keep its place.
@@ -142,6 +146,7 @@ function Layout() {
       <Route path="/cart" element={<CartPage />} />
       <Route path="/offers" element={<OffersPage onCart={() => setCartOpen(true)} />} />
       <Route path="/about" element={<AboutPage />} />
+      <Route path="/account" element={<AccountPage cartCount={count} />} />
       <Route path="/privacy" element={<PrivacyPage />} />
     </Routes></main>
     <Footer />
@@ -361,6 +366,12 @@ function CartPage() {
   const [sent, setSent] = useState("");
   const [error, setError] = useState("");
   const lastOrder = useRef(null);
+  const { customer, canLogin } = useAccount();
+
+  // Fill in saved details, but never replace something the customer has typed.
+  useEffect(() => {
+    if (customer) setForm((f) => ({ ...f, name: f.name || customer.name, phone: f.phone || localPhone(customer.phone), address: f.address || customer.address }));
+  }, [customer]);
   const navigate = useNavigate();
 
   const send = (e) => {
@@ -394,6 +405,7 @@ function CartPage() {
       })}<div className="total-line"><span>Estimated total</span><strong>{money(total)}</strong></div></div>
       <form className="checkout-card enquiry-form" onSubmit={send}>
         <h2>Your details</h2><p className="muted">We'll send the complete cart to WhatsApp and save these details to process your order. See our <a href="/privacy" target="_blank" rel="noreferrer">privacy policy</a>.</p>
+        {!customer && canLogin && <p className="cart-login"><Link to="/account">Login or sign up</Link> to fill in your details and follow your orders, or continue without an account.</p>}
         <label>Name *<input required maxLength={100} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Your name"/></label>
         <label>Mobile number *<input required type="tel" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="10-digit mobile number"/></label>
         <label>Delivery address<textarea maxLength={500} value={form.address} onChange={e=>setForm({...form,address:e.target.value})} placeholder="House, street, city, state and PIN code (optional)"></textarea></label>
@@ -412,7 +424,7 @@ function NotFound() { return <div className="page container"><EmptyState text="W
 
 function App() {
   if (/^\/admin\/?$/.test(useLocation().pathname)) return <Suspense fallback={null}><AdminPage/></Suspense>;
-  return <CartProvider><Layout/></CartProvider>;
+  return <AccountProvider><CartProvider><Layout/></CartProvider></AccountProvider>;
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(

@@ -13,6 +13,12 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  // The Google Client ID is public. While it is empty, Google login stays hidden.
+  // Email login stays hidden until the RESEND_API_KEY secret is set.
+  "vars": {
+    "GOOGLE_CLIENT_ID": "5265445253-07t4tcfujkar69q9gba4fdg1ldh54frv.apps.googleusercontent.com",
+    "EMAIL_FROM": "Hanumant Sugandh <login@sundaramsansaar.com>"
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -24,6 +30,7 @@
   // Per visitor IP address, per minute.
   "ratelimits": [
     { "name": "ORDER_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
-    { "name": "LOGIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
+    { "name": "LOGIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
+    { "name": "CUSTOMER_LIMIT", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }
   ]
 }

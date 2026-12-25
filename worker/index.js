@@ -1,19 +1,11 @@
 import { products } from "../src/data.js";
 import { ORDER_NO_PATTERN, PAYMENTS, STATUSES, normalizePhone, orderTotal } from "../src/orders.js";
+import { customerRoute } from "./customers.js";
+import { currentCustomer } from "./session.js";
+import { HttpError, checkLimit, cleanText, hmac, json, readJson, sameText } from "./shared.js";
 
 const PAGE_SIZE = 50;
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
-const MAX_BODY = 30_000;
-
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const json = (data, status = 200, headers = {}) =>
-  Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
 
 export default {
   async fetch(request, env) {
@@ -48,29 +40,12 @@ async function route(request, env) {
     if (orderNo && method === "GET") return json(await getOrder(orderNo, env));
     if (orderNo && method === "PATCH") return updateOrder(orderNo, request, env);
   }
+  const response = await customerRoute(path, request, env);
+  if (response) return response;
   throw new HttpError(404, "Not found.");
 }
 
 // ---------- Input checks ----------
-
-async function readJson(request) {
-  const text = await request.text();
-  if (text.length > MAX_BODY) throw new HttpError(413, "Request is too large.");
-  let body;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    throw new HttpError(400, "Invalid request.");
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "Invalid request.");
-  return body;
-}
-
-function cleanText(value, label, max) {
-  if (value === undefined || value === null) return "";
-  if (typeof value !== "string" || value.length > max) throw new HttpError(400, `${label} is too long or invalid.`);
-  return value.trim();
-}
 
 function wholeNumber(value, label, min, max) {
   if (!Number.isInteger(value) || value < min || value > max) throw new HttpError(400, `${label} is invalid.`);
@@ -85,11 +60,6 @@ function oneOf(value, options, label) {
 function itemList(value) {
   if (!Array.isArray(value) || !value.length || value.length > 50) throw new HttpError(400, "Please select at least one product.");
   return value.map((item) => (item && typeof item === "object" ? item : {}));
-}
-
-async function checkLimit(limiter, request) {
-  const { success } = await limiter.limit({ key: request.headers.get("CF-Connecting-IP") || "local" });
-  if (!success) throw new HttpError(429, "Too many attempts. Please wait a minute and try again.");
 }
 
 // ---------- Customer: save an order ----------
@@ -119,38 +89,27 @@ async function createOrder(request, env) {
     };
   });
 
+  const customer = await currentCustomer(request, env);
   const now = new Date().toISOString();
   // A repeated order number is a retry of the same order, so it is ignored.
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO orders (order_no, created_at, updated_at, name, phone, address, note, items, total)
-       VALUES (?1, ?2, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (order_no) DO NOTHING`
-    ).bind(body.orderNo, now, name, phone, address, note, JSON.stringify(items), orderTotal(items)),
+      `INSERT INTO orders (order_no, created_at, updated_at, name, phone, address, note, items, total, customer_id)
+       VALUES (?1, ?2, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT (order_no) DO NOTHING`
+    ).bind(body.orderNo, now, name, phone, address, note, JSON.stringify(items), orderTotal(items), customer?.id ?? null),
     env.DB.prepare(
       `INSERT INTO order_events (order_no, status, at)
        SELECT ?1, 'New', ?2 WHERE NOT EXISTS (SELECT 1 FROM order_events WHERE order_no = ?1)`
     ).bind(body.orderNo, now),
+    // Remember a customer's first mobile number and address, without replacing saved ones.
+    env.DB.prepare(
+      `UPDATE customers SET phone = iif(phone = '', ?2, phone), address = iif(address = '', ?3, address) WHERE id = ?1`
+    ).bind(customer?.id ?? null, phone, address),
   ]);
   return json({ ok: true }, 201);
 }
 
 // ---------- Admin: login ----------
-
-const encoder = new TextEncoder();
-
-async function hmac(secret, text) {
-  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(text)));
-  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-// Compares every character so timing reveals nothing.
-function sameText(a, b) {
-  if (a.length !== b.length) return false;
-  let difference = 0;
-  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return difference === 0;
-}
 
 function sessionSecret(env) {
   if ((env.ADMIN_PASSWORD || "").length < 12 || (env.SESSION_SECRET || "").length < 32) {

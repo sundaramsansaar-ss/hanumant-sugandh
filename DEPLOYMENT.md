@@ -37,6 +37,31 @@ The website, order server (`worker/`) and database (D1) are deployed together.
 
 The admin page is at `/admin`. Until both secrets are set, nobody can log in.
 
+## Customer login with Google
+
+1. At https://console.cloud.google.com/auth/clients create a **Web application** client.
+2. Under **Authorised JavaScript origins** add `https://sundaramsansaar.com`, `https://www.sundaramsansaar.com`, `http://localhost` and `http://localhost:5173`.
+3. Under **Audience**, publish the app so that everyone can log in.
+4. Put the Client ID in `GOOGLE_CLIENT_ID` in `wrangler.jsonc`, then run `npm run db:remote` and `npm run deploy`. The Client secret is not used.
+
+While `GOOGLE_CLIENT_ID` is empty, the Google button is hidden.
+
+## Customer login with email and password
+
+Codes for signing up and resetting passwords are emailed through Resend (free plan: 100 emails a day).
+
+1. Create an account at https://resend.com and add the domain `sundaramsansaar.com`.
+2. Add the DNS records it shows to Cloudflare DNS. Keep the existing GoDaddy email records.
+3. Create an API key with **Sending access** only, then run `npx wrangler secret put RESEND_API_KEY`.
+
+Until that secret is set, email login is hidden. The sender address is `EMAIL_FROM` in `wrangler.jsonc`.
+
+Never change `SESSION_SECRET` without a good reason: every customer would have to reset their password.
+
+## Deleting a customer's account
+
+First set `customer_id` to NULL on their rows in `orders`, then delete their row in `customers` and any rows with their email in `email_codes`.
+
 ## Updating the site
 
 ```bash

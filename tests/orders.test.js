@@ -1,35 +1,23 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
-import { getPlatformProxy } from "wrangler";
 import { products } from "../src/data.js";
 import { ORDER_NO_PATTERN, newOrderNumber, normalizePhone } from "../src/orders.js";
 import { buildWhatsAppMessage } from "../src/utils.js";
-import worker from "../worker/index.js";
+import { order, startShop } from "./helpers.js";
 
-const SITE = "https://shop.test";
-let platform, env, cookie;
+let shop, env, call, cookie;
 
 before(async () => {
-  platform = await getPlatformProxy({ persist: false });
-  const allow = { limit: async () => ({ success: true }) };
-  env = { DB: platform.env.DB, ORDER_LIMIT: allow, LOGIN_LIMIT: allow, ADMIN_PASSWORD: "test-password-123", SESSION_SECRET: "s".repeat(32) };
-  const sql = readFileSync(new URL("../migrations/0001_orders.sql", import.meta.url), "utf8").replace(/--.*$/gm, "");
-  await env.DB.batch(sql.split(";").filter((s) => s.trim()).map((s) => env.DB.prepare(s)));
+  shop = await startShop();
+  ({ env, call } = shop);
   const response = await call("POST", "/api/admin/login", { password: env.ADMIN_PASSWORD });
   assert.equal(response.status, 200);
   cookie = response.headers.get("Set-Cookie").split(";")[0];
 });
-beforeEach(() => env.DB.batch([env.DB.prepare("DELETE FROM order_events"), env.DB.prepare("DELETE FROM orders")]));
-after(() => platform.dispose());
+beforeEach(() => shop.clear());
+after(() => shop.stop());
 
-const call = (method, path, body, { headers = {}, with: extra } = {}) =>
-  worker.fetch(new Request(SITE + path, { method, headers, body: body && JSON.stringify(body) }), { ...env, ...extra });
 const admin = (method, path, body) => call(method, `/api/admin/${path}`, body, { headers: { Cookie: cookie } });
-const order = (patch) => ({
-  orderNo: newOrderNumber(), name: "Asha", phone: "98765 43210", address: "Pune", note: "",
-  items: [{ productId: products[0].id, quantity: 2 }], ...patch,
-});
 const list = async (query = "") => (await admin("GET", `orders?${query}`)).json();
 
 test("saves an order using catalogue prices, once per order number", async () => {
