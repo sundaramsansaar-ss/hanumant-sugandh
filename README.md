@@ -1,6 +1,6 @@
-# Hanumant Sugandh — Static MVP
+# Hanumant Sugandh
 
-A fully static React/Vite storefront for Hanumant Sugandh, based on the supplied brand logos and product/banner artwork.
+A React/Vite storefront with order tracking on Cloudflare Workers and D1 for Hanumant Sugandh, based on the supplied brand logos and product/banner artwork.
 
 ## MVP features
 
@@ -16,18 +16,36 @@ A fully static React/Vite storefront for Hanumant Sugandh, based on the supplied
 - Purchase enquiry form
 - Automatic WhatsApp message containing products + quantities + customer details
 - Offers and About pages
-- No backend, database, authentication, payment gateway, or order API
+- Orders saved with an order number, also shown in the WhatsApp message
+- Password-protected `/admin` page to search, update and export orders
+- No customer accounts or payment gateway
 
 ## Run locally
 
-Requirements: Node.js 18+.
+Requirements: Node.js 22+.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Then open the local URL printed by Vite.
+Then open the local URL printed by Vite. This is enough to work on the shop.
+
+To also save orders and use `/admin` locally, copy `.dev.vars.example` to `.dev.vars`, set your own values, then run:
+
+```bash
+npm run build
+npm run db:local
+npm run dev:api
+```
+
+Keep that running and start `npm run dev` in a second terminal.
+
+## Test
+
+```bash
+npm test
+```
 
 ## Build
 
@@ -35,6 +53,8 @@ Then open the local URL printed by Vite.
 npm run build
 npm run preview
 ```
+
+See `DEPLOYMENT.md` to publish the site.
 
 ## Configure WhatsApp
 

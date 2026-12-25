@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -9,7 +9,11 @@ import {
 import { categories, products, offers } from "./data";
 import { BRAND, WHATSAPP_NUMBER } from "./config";
 import { buildWhatsAppMessage, discount, getStoredCart, money, saveCart } from "./utils";
+import { newOrderNumber, normalizePhone, submitOrder } from "./orders";
 import "./styles.css";
+
+// Loaded only when /admin is opened, so customers never download it.
+const AdminPage = lazy(() => import("./admin"));
 
 const CartContext = createContext(null);
 
@@ -344,20 +348,30 @@ function CartContents() {
 
 function CartPage() {
   const { cart, total, updateQuantity, remove } = useCart();
-  const [form, setForm] = useState({name:"",phone:"",note:""});
-  const [sent, setSent] = useState(false);
+  const [form, setForm] = useState({name:"",phone:"",address:"",note:""});
+  const [sent, setSent] = useState("");
+  const [error, setError] = useState("");
+  const lastOrder = useRef(null);
   const navigate = useNavigate();
 
   const send = (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.phone.trim()) return;
-    const message = buildWhatsAppMessage({cart, products, ...form});
+    setError("");
+    if (!form.name.trim()) return setError("Please enter your name.");
+    if (!normalizePhone(form.phone)) return setError("Please enter a valid 10-digit mobile number.");
     if (!WHATSAPP_NUMBER || WHATSAPP_NUMBER.includes("XXXX")) {
       alert("Please set the seller WhatsApp number in src/config.js before using this button.");
       return;
     }
+    // Sending the same enquiry again keeps its order number, so it is saved only once.
+    const key = JSON.stringify([cart, form]);
+    if (lastOrder.current?.key !== key) lastOrder.current = { key, orderNo: newOrderNumber() };
+    const { orderNo } = lastOrder.current;
+    const message = buildWhatsAppMessage({cart, products, orderNo, ...form});
+    // Not awaited: browsers block WhatsApp from opening if we wait first.
+    submitOrder({ orderNo, ...form, items: cart });
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
-    setSent(true);
+    setSent(orderNo);
   };
 
   if (!cart.length) return <div className="page container"><EmptyState text="Your cart is empty." action={<Link className="btn primary" to="/categories">Browse products</Link>}/></div>;
@@ -370,12 +384,14 @@ function CartPage() {
         return <div className="checkout-item" key={p.id}><img src={p.image} style={{objectPosition:p.imagePosition}} alt={p.name}/><div><h3>{p.name}</h3><small>{p.unit}</small><div className="checkout-controls"><div className="mini-qty"><button onClick={()=>updateQuantity(p.id,item.quantity-1)}><Minus/></button><b>{item.quantity}</b><button onClick={()=>updateQuantity(p.id,item.quantity+1)}><Plus/></button></div><button className="remove-text" onClick={()=>remove(p.id)}>Remove</button></div></div><strong>{money(p.price*item.quantity)}</strong></div>
       })}<div className="total-line"><span>Estimated total</span><strong>{money(total)}</strong></div></div>
       <form className="checkout-card enquiry-form" onSubmit={send}>
-        <h2>Your details</h2><p className="muted">Only three simple fields. We'll send the complete cart to WhatsApp.</p>
-        <label>Name *<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Your name"/></label>
+        <h2>Your details</h2><p className="muted">We'll send the complete cart to WhatsApp and save these details to process your order.</p>
+        <label>Name *<input required maxLength={100} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Your name"/></label>
         <label>Mobile number *<input required type="tel" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="10-digit mobile number"/></label>
-        <label>Message<textarea value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="Any delivery or product request?"></textarea></label>
+        <label>Delivery address<textarea maxLength={500} value={form.address} onChange={e=>setForm({...form,address:e.target.value})} placeholder="House, street, city, state and PIN code (optional)"></textarea></label>
+        <label>Message<textarea maxLength={1000} value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="Any delivery or product request?"></textarea></label>
+        {error && <p className="form-error" role="alert">{error}</p>}
         <button className="btn whatsapp full" type="submit"><Send size={18}/> Send enquiry on WhatsApp</button>
-        {sent && <div className="sent"><Check size={17}/> WhatsApp opened with your enquiry.</div>}
+        {sent && <div className="sent"><Check size={17}/> WhatsApp opened with your enquiry. Your order number is {sent}.</div>}
         <button type="button" className="back-link" onClick={()=>navigate("/categories")}>Continue shopping</button>
       </form>
     </div>
@@ -386,6 +402,7 @@ function EmptyState({text,action}) { return <div className="empty"><ShoppingBag 
 function NotFound() { return <div className="page container"><EmptyState text="We couldn't find that page." action={<Link className="btn primary" to="/">Back home</Link>}/></div>; }
 
 function App() {
+  if (/^\/admin\/?$/.test(useLocation().pathname)) return <Suspense fallback={null}><AdminPage/></Suspense>;
   return <CartProvider><Layout/></CartProvider>;
 }
 

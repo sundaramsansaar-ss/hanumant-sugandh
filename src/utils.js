@@ -15,7 +15,7 @@ export const saveCart = (cart) => {
   localStorage.setItem("hanumant_cart", JSON.stringify(cart));
 };
 
-export const buildWhatsAppMessage = ({ cart, products, name, phone, note }) => {
+export const buildWhatsAppMessage = ({ cart, products, orderNo, name, phone, address, note }) => {
   const lines = cart.map((item, index) => {
     const p = products.find((product) => product.id === item.productId);
     if (!p) return "";
@@ -31,6 +31,8 @@ export const buildWhatsAppMessage = ({ cart, products, name, phone, note }) => {
   return [
     "🙏 Namaste Hanumant Sugandh,",
     "",
+    `Order number: ${orderNo}`,
+    "",
     "I would like to enquire about the following products:",
     "",
     ...lines,
@@ -39,6 +41,7 @@ export const buildWhatsAppMessage = ({ cart, products, name, phone, note }) => {
     "",
     `Name: ${name || "-"}`,
     `Mobile: ${phone || "-"}`,
+    ...(address ? [`Address: ${address}`] : []),
     `Message: ${note || "Please confirm availability and delivery details."}`,
     "",
     "Thank you.",
