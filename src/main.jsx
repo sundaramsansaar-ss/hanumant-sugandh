@@ -14,7 +14,10 @@ import "./styles.css";
 const CartContext = createContext(null);
 
 function CartProvider({ children }) {
-  const [cart, setCart] = useState(getStoredCart);
+  const [cart, setCart] = useState(() =>
+    // Drop saved items whose product is no longer in the catalogue.
+    getStoredCart().filter((x) => products.some((p) => p.id === x.productId))
+  );
 
   useEffect(() => saveCart(cart), [cart]);
 
@@ -256,9 +259,15 @@ function CategoryPage({ onCart }) {
 function ProductPage({ onCart }) {
   const { id } = useParams();
   const product = products.find((p) => p.id === id);
-  const { addToCart } = useCart();
+  const { cart, addToCart, updateQuantity } = useCart();
   const [qty, setQty] = useState(1);
   if (!product) return <NotFound />;
+  // Ensure the cart holds at least the chosen quantity, without double-adding.
+  const buyNow = () => {
+    const inCart = cart.find((x) => x.productId === product.id);
+    if (!inCart) addToCart(product.id, qty);
+    else if (inCart.quantity < qty) updateQuantity(product.id, qty);
+  };
   return <div className="page container">
     <div className="product-detail">
       <div className="detail-image"><img src={product.image} style={{objectPosition: product.imagePosition}} alt={product.name}/></div>
@@ -272,7 +281,7 @@ function ProductPage({ onCart }) {
         <div className="quantity"><span>Quantity</span><div><button onClick={()=>setQty(Math.max(1,qty-1))}><Minus size={16}/></button><b>{qty}</b><button onClick={()=>setQty(qty+1)}><Plus size={16}/></button></div></div>
         <div className="detail-actions">
           <button className="btn primary" onClick={()=>{addToCart(product.id, qty); onCart?.();}}><ShoppingBag size={18}/> Add to cart</button>
-          <Link className="btn whatsapp" to="/cart"><MessageCircle size={18}/> Buy via WhatsApp</Link>
+          <Link className="btn whatsapp" to="/cart" onClick={buyNow}><MessageCircle size={18}/> Buy via WhatsApp</Link>
         </div>
         <div className="note"><Package size={18}/><span>Build a multi-product cart and send one enquiry on WhatsApp.</span></div>
       </div>
