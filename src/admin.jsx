@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Download, LogOut, MessageCircle, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, LogOut, MessageCircle, Search, Trash2, X } from "lucide-react";
 import { products } from "./data";
-import { PAYMENTS, STATUSES, orderTotal } from "./orders";
+import { PAYMENTS, REJECTABLE, STATUSES, orderTotal } from "./orders";
 import { money } from "./utils";
 import "./admin.css";
 
@@ -163,11 +163,10 @@ function OrderDetail({ orderNo, onBack, onLogin }) {
   const changed = JSON.stringify(draft) !== JSON.stringify(order);
   const text = `Namaste ${order.name}, regarding your Hanumant Sugandh order ${order.orderNo}:`;
 
-  const save = async (e) => {
-    e.preventDefault();
+  const save = async (changes) => {
     setBusy(true);
     setMessage(null);
-    const { updatedAt, status, payment, courier, tracking, adminNote, deliveryCharge, items } = draft;
+    const { updatedAt, status, payment, courier, tracking, adminNote, deliveryCharge, items } = { ...draft, ...changes };
     try {
       show(await api(`orders/${orderNo}`, { method: "PATCH", body: { updatedAt, status, payment, courier, tracking, adminNote, deliveryCharge, items } }));
       setMessage({ text: "Saved." });
@@ -177,7 +176,11 @@ function OrderDetail({ orderNo, onBack, onLogin }) {
     setBusy(false);
   };
 
-  return <form onSubmit={save}>
+  const reject = () => {
+    if (window.confirm(`Reject order ${order.orderNo}? It stays in your list, and you can change the status later.`)) save({ status: "Rejected" });
+  };
+
+  return <form onSubmit={(e) => { e.preventDefault(); save(); }}>
     <button type="button" className="admin-btn" onClick={() => (!changed || window.confirm("Leave without saving your changes?")) && onBack()}><ArrowLeft size={16}/> All orders</button>
     <div className="admin-grid">
       <section className="admin-card">
@@ -224,6 +227,7 @@ function OrderDetail({ orderNo, onBack, onLogin }) {
     </div>
     <div className="admin-save">
       {message && <span className={message.error ? "admin-error" : "admin-ok"} role="status">{message.text} {message.error && <button type="button" onClick={load}>Reload order</button>}</span>}
+      {REJECTABLE.includes(order.status) && <button type="button" className="admin-btn reject" disabled={busy} onClick={reject}><X size={16}/> Reject order</button>}
       <button className="admin-btn primary" disabled={busy || !changed}>{busy ? "Saving…" : "Save changes"}</button>
     </div>
   </form>;

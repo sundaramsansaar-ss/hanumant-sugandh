@@ -89,6 +89,10 @@ test("admin updates an order, with history and conflict protection", async () =>
   assert.equal(noted.history.length, 2);
   assert.equal((await admin("PATCH", path, { updatedAt: noted.updatedAt, status: "Lost" })).status, 400);
   assert.equal((await admin("PATCH", path, { updatedAt: noted.updatedAt, deliveryCharge: -1 })).status, 400);
+  const rejected = await (await admin("PATCH", path, { updatedAt: noted.updatedAt, status: "Rejected" })).json();
+  assert.deepEqual(rejected.history.map((h) => h.status), ["New", "Confirmed", "Rejected"]);
+  assert.equal((await list("status=Rejected")).orders.length, 1);
+  assert.equal((await admin("DELETE", path)).status, 404);
   assert.equal((await admin("GET", "orders/HS-000000-AAAAA")).status, 404);
 });
 

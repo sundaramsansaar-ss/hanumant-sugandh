@@ -1,6 +1,8 @@
 // Order rules shared by the website, the admin page and the server (worker/index.js).
 
-export const STATUSES = ["New", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled"];
+export const STATUSES = ["New", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled", "Rejected"];
+// Once an order has been sent out, it can no longer be rejected with the button.
+export const REJECTABLE = ["New", "Confirmed", "Packed"];
 export const PAYMENTS = ["Unpaid", "Paid", "Cash on delivery"];
 
 // No 0/O, 1/I/L, so numbers are easy to read out over the phone.

@@ -1,6 +1,6 @@
 import React, { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from "react-router-dom";
 import {
   ArrowRight, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Flame, Heart, Home,
   Info, Menu, MessageCircle, Minus, Package, Plus, Search, ShoppingBag, Sparkles,
@@ -10,6 +10,7 @@ import { categories, products, offers } from "./data";
 import { BRAND, WHATSAPP_NUMBER } from "./config";
 import { buildWhatsAppMessage, discount, getStoredCart, money, saveCart } from "./utils";
 import { newOrderNumber, normalizePhone, submitOrder } from "./orders";
+import PrivacyPage from "./privacy";
 import "./styles.css";
 
 // Loaded only when /admin is opened, so customers never download it.
@@ -109,6 +110,7 @@ function Footer() {
           <Link to="/categories">Categories</Link>
           <Link to="/offers">Offers</Link>
           <Link to="/about">About us</Link>
+          <Link to="/privacy">Privacy policy</Link>
         </div>
         <div>
           <h4>Purchase</h4>
@@ -123,6 +125,12 @@ function Footer() {
 
 function Layout() {
   const [cartOpen, setCartOpen] = useState(false);
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  // Open new pages at the top, but let the Back button keep its place.
+  useEffect(() => {
+    if (navigationType !== "POP") window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
   return <>
     <Header onCart={() => setCartOpen(true)} />
     <main><Routes>
@@ -134,6 +142,7 @@ function Layout() {
       <Route path="/cart" element={<CartPage />} />
       <Route path="/offers" element={<OffersPage onCart={() => setCartOpen(true)} />} />
       <Route path="/about" element={<AboutPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
     </Routes></main>
     <Footer />
     <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
@@ -384,7 +393,7 @@ function CartPage() {
         return <div className="checkout-item" key={p.id}><img src={p.image} style={{objectPosition:p.imagePosition}} alt={p.name}/><div><h3>{p.name}</h3><small>{p.unit}</small><div className="checkout-controls"><div className="mini-qty"><button onClick={()=>updateQuantity(p.id,item.quantity-1)}><Minus/></button><b>{item.quantity}</b><button onClick={()=>updateQuantity(p.id,item.quantity+1)}><Plus/></button></div><button className="remove-text" onClick={()=>remove(p.id)}>Remove</button></div></div><strong>{money(p.price*item.quantity)}</strong></div>
       })}<div className="total-line"><span>Estimated total</span><strong>{money(total)}</strong></div></div>
       <form className="checkout-card enquiry-form" onSubmit={send}>
-        <h2>Your details</h2><p className="muted">We'll send the complete cart to WhatsApp and save these details to process your order.</p>
+        <h2>Your details</h2><p className="muted">We'll send the complete cart to WhatsApp and save these details to process your order. See our <a href="/privacy" target="_blank" rel="noreferrer">privacy policy</a>.</p>
         <label>Name *<input required maxLength={100} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Your name"/></label>
         <label>Mobile number *<input required type="tel" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="10-digit mobile number"/></label>
         <label>Delivery address<textarea maxLength={500} value={form.address} onChange={e=>setForm({...form,address:e.target.value})} placeholder="House, street, city, state and PIN code (optional)"></textarea></label>
